@@ -267,14 +267,14 @@ const Device = struct {
     /// Effective button state queried by the engine: the OR of the raw keycode
     /// state (`key_down`) and the hat-axis-derived dpad state. Recomputed on
     /// every key/motion event so `buttonPressed` edge detection sees both.
-    buttons_down: [MAX_BUTTONS]bool = [_]bool{false} ** MAX_BUTTONS,
+    buttons_down: [MAX_BUTTONS]bool = @splat(false),
     /// Raw `AKEYCODE_*`-driven button state (one bit per canonical button).
     /// Kept separate from `buttons_down` so a zero-valued hat motion event
     /// cannot clobber a dpad press that arrived as a keycode, and vice-versa.
-    key_down: [MAX_BUTTONS]bool = [_]bool{false} ** MAX_BUTTONS,
-    prev_down: [MAX_BUTTONS]bool = [_]bool{false} ** MAX_BUTTONS,
+    key_down: [MAX_BUTTONS]bool = @splat(false),
+    prev_down: [MAX_BUTTONS]bool = @splat(false),
     /// Raw forwarded axis snapshot, indexed by FA_*.
-    forwarded_axis: [FORWARDED_AXIS_COUNT]f32 = [_]f32{0} ** FORWARDED_AXIS_COUNT,
+    forwarded_axis: [FORWARDED_AXIS_COUNT]f32 = @splat(0),
     quirk: Quirk = .{},
     /// Adaptive trigger routing, latched from observed input. The name-based
     /// quirk picks a *default* trigger axis pair, but Android trigger-axis
@@ -369,7 +369,7 @@ const SpinLock = struct {
 };
 
 const Table = struct {
-    devices: [MAX_DEVICES]Device = [_]Device{.{}} ** MAX_DEVICES,
+    devices: [MAX_DEVICES]Device = @splat(.{}),
     mutex: SpinLock = .{},
 
     fn find(self: *Table, device_id: i32) ?*Device {
@@ -598,7 +598,7 @@ test "state: axis snapshot honors the device quirk" {
     const uid: u32 = @bitCast(id);
     setDeviceQuirkByName(id, "Generic USB Gamepad"); // rx_ry
 
-    var axes = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var axes: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     axes[FA_RX] = 0.5;
     axes[FA_RY] = -0.25;
     axes[FA_Z] = 0.9; // would be right-X under default quirk; must be ignored here
@@ -621,7 +621,7 @@ test "state: adaptive trigger routing latches GAS/BRAKE over the name quirk" {
     try std.testing.expectEqual(@as(f32, 0), axisValue(uid, AXIS_LEFT_TRIGGER));
 
     // A motion event carries the real triggers on GAS (R2) / BRAKE (L2).
-    var axes = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var axes: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     axes[FA_BRAKE] = 1.0; // left trigger fully pulled
     axes[FA_GAS] = 0.8; // right trigger pulled
     applyMotion(id, axes);
@@ -633,7 +633,7 @@ test "state: adaptive trigger routing latches GAS/BRAKE over the name quirk" {
 
     // Latch is sticky: a later frame where GAS/BRAKE return to rest keeps the
     // routing (so a released trigger reads 0 from GAS/BRAKE, not the quirk axis).
-    var rest = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var rest: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     rest[FA_LTRIGGER] = 0.3; // stray reading on the quirk axis must NOT leak through
     applyMotion(id, rest);
     try std.testing.expectEqual(@as(f32, 0), axisValue(uid, AXIS_LEFT_TRIGGER));
@@ -644,7 +644,7 @@ test "state: trigger routing stays on the quirk when LTRIGGER/RTRIGGER are real"
     const id: i32 = 11;
     const uid: u32 = @bitCast(id);
     // Default quirk (unknown name) → ltrigger_rtrigger.
-    var axes = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var axes: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     axes[FA_LTRIGGER] = 0.9;
     axes[FA_RTRIGGER] = 0.7;
     applyMotion(id, axes);
@@ -659,7 +659,7 @@ test "state: explicit gas_brake/z_rz quirks are never auto-overridden by stray L
     const ds: i32 = 20;
     const ds_uid: u32 = @bitCast(ds);
     setDeviceQuirkByName(ds, "Sony DualSense Wireless Controller"); // gas_brake
-    var stray = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var stray: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     stray[FA_LTRIGGER] = 1.0; // stray/garbage on the unused axis
     stray[FA_BRAKE] = 0.6; // the real left trigger
     applyMotion(ds, stray);
@@ -670,7 +670,7 @@ test "state: explicit gas_brake/z_rz quirks are never auto-overridden by stray L
     const pro: i32 = 21;
     const pro_uid: u32 = @bitCast(pro);
     setDeviceQuirkByName(pro, "Nintendo Switch Pro Controller"); // z_rz triggers
-    var axes = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var axes: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     axes[FA_LTRIGGER] = 1.0; // stray on LTRIGGER must not override z_rz
     axes[FA_Z] = 0.4; // real left trigger on Z
     applyMotion(pro, axes);
@@ -682,7 +682,7 @@ test "state: hat axis synthesizes dpad buttons" {
     const id: i32 = 9; // Xbox pad on the test tablet
     const uid: u32 = @bitCast(id);
 
-    var axes = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var axes: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     // Hat pushed up-left (X = -1, Y = -1).
     axes[FA_HAT_X] = -1;
     axes[FA_HAT_Y] = -1;
@@ -724,7 +724,7 @@ test "state: hat motion does not clobber a keycode dpad press (and vice-versa)" 
     try std.testing.expect(buttonDown(uid, BTN_LEFT_FACE_UP));
 
     // A centered-hat motion event (e.g. a stick wiggle) must NOT clear it.
-    var axes = [_]f32{0} ** FORWARDED_AXIS_COUNT;
+    var axes: [FORWARDED_AXIS_COUNT]f32 = @splat(0);
     axes[FA_X] = 0.7; // left stick moved; hat stays centered
     applyMotion(id, axes);
     try std.testing.expect(buttonDown(uid, BTN_LEFT_FACE_UP));
