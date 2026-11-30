@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: 0.17.1
       # Mapping, quirks and state tests run on the host; no JNI or NDK needed.
       - name: Run unit tests
         run: zig build test --summary all
