@@ -4,10 +4,10 @@ const std = @import("std");
 ///
 /// Exposes ONE `android_gamepad` module — the per-device button/axis STATE
 /// machine (`android_gamepad_state.zig`, #250) — plus the backend-agnostic
-/// InputManager JNI DETECTION glue (`src/android_gamepad_jni.c`, #248). BOTH
-/// the sokol and bgfx Android backends depend on this package (each via
-/// `.path = "../android_gamepad"` in its `build.zig.zon`), so the gamepad
-/// detection/state code lives in exactly one place.
+/// InputManager JNI DETECTION glue (`src/android_gamepad_jni.c`, #248). The
+/// Android backends (labelle-bgfx) depend on this package from their
+/// `build.zig.zon`, so the gamepad detection/state code lives in exactly one
+/// place.
 ///
 /// ## What's shared and why it's backend-agnostic
 ///
@@ -21,8 +21,7 @@ const std = @import("std");
 ///     `labelle_android_on_device_added/_removed` + the state module's
 ///     `labelle_android_gamepad_state_added/_removed`. It takes the activity
 ///     pointer as a `const void*`, so it does not care WHICH backend produced
-///     it (sokol's `sapp_android_get_native_activity()` or the bgfx shell's
-///     stored `app.activity`).
+///     it (for example the bgfx shell's stored `app.activity`).
 ///
 /// ## Consumption model
 ///
@@ -58,7 +57,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    // ── The shared module consumed by the sokol + bgfx Android backends ──
+    // ── The shared module consumed by the Android backends (bgfx) ──
     // Root is the pure-Zig state machine. The JNI C glue is NOT compiled in
     // here (it needs the consumer's NDK sysroot); the consumer pulls the .c
     // in via `dep.path("src/android_gamepad_jni.c")`. The Android-only

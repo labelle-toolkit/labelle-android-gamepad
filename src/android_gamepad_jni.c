@@ -1,6 +1,6 @@
 // Android gamepad DETECTION glue (labelle-assembler#248, live deltas #258).
 //
-// Bridges sokol's running ANativeActivity to Android's InputManager via JNI so
+// Bridges the backend's running ANativeActivity to Android's InputManager via JNI so
 // labelle-core's `gamepad_source/android.zig` can emit hotplug/identity events.
 // DETECTION / REMOVAL / IDENTITY only — button/axis state is #250.
 //
@@ -226,7 +226,7 @@ static void emit_removed(jint device_id) {
 //
 // Bound to `LabelleInputDeviceListener`'s three `native` methods via
 // RegisterNatives in register_listener(). They run on the main Looper (the
-// Handler we register with), NOT sokol's render thread. Each just reconciles
+// Handler we register with), NOT the backend's render thread. Each just reconciles
 // the one id through the shared presence set.
 JNIEXPORT void JNICALL
 Java_com_labelle_LabelleInputDeviceListener_nativeOnDeviceAdded(
@@ -256,8 +256,8 @@ Java_com_labelle_LabelleInputDeviceListener_nativeOnDeviceChanged(
     }
 }
 
-// Obtain a JNIEnv valid on the CURRENT thread. sokol runs init_cb / the frame
-// loop on its own render thread, where the activity's stored env is INVALID —
+// Obtain a JNIEnv valid on the CURRENT thread. A backend may run init / the
+// frame loop on its own thread, where the activity's stored env is INVALID —
 // using it makes every JNI call silently fail (labelle-engine#261). Attach to
 // the VM to get a thread-correct env.
 static JNIEnv *lbl_get_env(void) {

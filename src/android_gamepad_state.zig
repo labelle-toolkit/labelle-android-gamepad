@@ -1,16 +1,14 @@
 //! Android analog gamepad STATE (labelle-assembler#250).
 //!
-//! sokol_app on Android drops controller input: gamepad `AKEYCODE_BUTTON_*` /
+//! The Android backend's input path reads gamepad `AKEYCODE_BUTTON_*` /
 //! `AKEYCODE_DPAD_*` key events and `AINPUT_SOURCE_JOYSTICK` motion events
-//! never surface as `sapp.Event`s. The labelle-toolkit sokol fork
-//! (`feat/forward-android-gamepad-events`) instead forwards the *raw* Android
-//! data to a registered C callback:
+//! and forwards the *raw* Android data here:
 //!
-//!   sapp_android_register_gamepad_callback(cb)
-//!     cb(const sapp_android_gamepad_event*)   // device id + button OR axes
+//!   applyKey(device_id, keycode, down)
+//!   applyMotion(device_id, axes)   // axes indexed by FA_*
 //!
-//! This module owns the assembler side of that contract:
-//!   1. registers the callback (the exported `androidGamepadCallback`),
+//! This module owns the shared side of that contract:
+//!   1. ingests the forwarded events (`applyKey` / `applyMotion`),
 //!   2. accumulates per-device button/axis state, keyed by Android device id,
 //!   3. maps the raw Android codes → the engine's canonical raylib-compatible
 //!      `GamepadButton` / `GamepadAxis` numbering (same values the iOS bridge
@@ -32,7 +30,7 @@
 //!
 //! ## Threading
 //!
-//! The fork invokes the callback on sokol's Android input/Looper thread while
+//! The backend forwards events from its Android input/Looper thread while
 //! draining the AInputQueue. The engine polls on its update thread. Like the
 //! detection registry, we guard the shared table with a mutex; the contention
 //! is one short critical section per input event / per query, which is
@@ -41,7 +39,7 @@
 //!
 //! ## Host / cross-compile
 //!
-//! All `extern` references to the fork's C symbol live behind `is_android`, so
+//! All Android-only symbols (the C ABI exports) live behind `is_android`, so
 //! on non-Android targets this module compiles to pure Zig with no unresolved
 //! symbols — the pure mapping/quirk logic stays host-testable.
 
@@ -134,8 +132,8 @@ pub fn keycodeToButton(keycode: i32) ?u32 {
     };
 }
 
-// ── Forwarded-axis indices (mirror sapp_android_gamepad_event axis[]) ───────
-// These match the SAPP_ANDROID_GAMEPAD_AXIS_* enum in the patched sokol_app.h.
+// ── Forwarded-axis indices (the `axes` layout `applyMotion` takes) ─────────
+// A backend fills its forwarded axis buffer in this order.
 pub const FA_X = 0;
 pub const FA_Y = 1;
 pub const FA_Z = 2;
@@ -349,7 +347,7 @@ const TRIGGER_OBSERVE_THRESHOLD: f32 = 0.5;
 const HAT_DEADZONE: f32 = 0.5;
 
 /// Minimal test-and-set spinlock. The shared table is touched from two
-/// threads — sokol's Android Looper thread (the forwarded-event callback) and
+/// threads — the backend's Android Looper thread (the forwarded events) and
 /// the engine update thread (state queries / newFrame) — but each critical
 /// section is a handful of field stores/loads, and the event rate is at most a
 /// few per frame. Zig 0.16's `std.Io.Mutex` needs an `Io` instance to lock,
@@ -446,7 +444,7 @@ fn onDeviceRemovedC(device_id: i32) callconv(.c) void {
     removeDevice(device_id);
 }
 
-// ── Callback ingestion (called from the fork's Looper-thread callback) ──────
+// ── Event ingestion (called from the backend's Looper thread) ──────────────
 
 /// Apply a forwarded KEY event.
 pub fn applyKey(device_id: i32, keycode: i32, down: bool) void {
@@ -515,7 +513,7 @@ pub fn newFrame() void {
     }
 }
 
-// ── Tests (host-runnable: pure mapping + quirk + state logic, no sokol) ─────
+// ── Tests (host-runnable: pure mapping + quirk + state logic, no backend) ───
 
 test "keycodeToButton maps face/dpad/shoulder/thumb/middle correctly" {
     try std.testing.expectEqual(@as(?u32, BTN_RIGHT_FACE_DOWN), keycodeToButton(AKEYCODE_BUTTON_A));
