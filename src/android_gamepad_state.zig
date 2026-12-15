@@ -25,8 +25,9 @@
 //! therefore queries the state poll methods with `gamepad_id == device_id`.
 //! Device ids are sparse (not 0..3), so we keep a small fixed table of
 //! `Device` records and look one up (or allocate it) by device id. First
-//! sight of a device id (via the callback) allocates a record; the engine's
-//! `isGamepadButtonDown(device_id, ...)` then resolves the same record.
+//! sight of a device id (via `applyKey`/`applyMotion`) allocates a record;
+//! the engine's `isGamepadButtonDown(device_id, ...)` then resolves the same
+//! record.
 //!
 //! ## Threading
 //!
