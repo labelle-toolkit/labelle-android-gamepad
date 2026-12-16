@@ -396,10 +396,10 @@ var table: Table = .{};
 
 // ── Quirk registration from the detection layer (optional) ──────────────────
 //
-// The detection registry knows the device name; the state callback only gets a
-// device id. If the engine wires it, `setDeviceQuirk` lets detection seed the
-// quirk before any input arrives. When unused, every device keeps the default
-// quirk — still correct for the common case.
+// The detection registry knows the device name; `applyKey`/`applyMotion` only
+// get a device id. If the engine wires it, `setDeviceQuirk` lets detection seed
+// the quirk before any input arrives. When unused, every device keeps the
+// default quirk — still correct for the common case.
 
 /// Set (or refresh) the axis-routing quirk for a device id, derived from its
 /// `InputDevice.getName()`. Allocates the record if it does not exist yet.
