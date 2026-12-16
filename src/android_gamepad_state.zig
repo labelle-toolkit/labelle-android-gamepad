@@ -10,9 +10,9 @@
 //! This module owns the shared side of that contract:
 //!   1. ingests the forwarded events (`applyKey` / `applyMotion`),
 //!   2. accumulates per-device button/axis state, keyed by Android device id,
-//!   3. maps the raw Android codes → the engine's canonical raylib-compatible
+//!   3. maps the raw Android codes → the engine's canonical
 //!      `GamepadButton` / `GamepadAxis` numbering (same values the iOS bridge
-//!      and the raylib/sdl backends use),
+//!      and the desktop/sdl backends use),
 //!   4. applies a small Unreal/Unity-style quirk table (sane defaults +
 //!      per-device-name axis-routing overrides) for the handful of common pads
 //!      that disagree on right-stick / trigger axis routing.
@@ -50,7 +50,7 @@ const builtin = @import("builtin");
 /// Per project convention there is no `Os.Tag.android`; detect via the abi.
 pub const is_android = builtin.target.abi == .android or builtin.target.abi == .androideabi;
 
-// ── Canonical engine numbering (raylib-compatible; input_types.zig) ─────────
+// ── Canonical engine numbering (input_types.zig) ────────────────────────────
 pub const MAX_BUTTONS = 18; // GamepadButton range [0, 17]
 pub const MAX_AXES = 6; // GamepadAxis range [0, 5] (LX, LY, RX, RY, LT, RT)
 
@@ -109,7 +109,7 @@ const AKEYCODE_BUTTON_MODE = 110;
 /// The Android → Standard Gamepad mapping follows Google's recommended layout
 /// (developer.android.com "Handle controller actions"): BUTTON_A is the
 /// bottom face, B the right, X the left, Y the top — same physical positions
-/// the engine's raylib numbering names `right_face_*`.
+/// the engine's canonical numbering names `right_face_*`.
 pub fn keycodeToButton(keycode: i32) ?u32 {
     return switch (keycode) {
         AKEYCODE_DPAD_UP => BTN_LEFT_FACE_UP,
